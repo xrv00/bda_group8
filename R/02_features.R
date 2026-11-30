@@ -14,12 +14,13 @@
 #   8  min-max scaling (train only)
 #   9  TF-IDF (train only)
 #   10 feature vectors, class weights
-#   11 write six parquet files
+#   11 write eight parquet files
 #
 # Feature sets
-#   audio_*    = 9 scaled audio values
-#   lyrics_*   = TF-IDF vector
-#   combined_* = 9 audio + mean_similarity + TF-IDF
+#   audio_*          = 9 scaled audio values
+#   lyrics_*         = TF-IDF vector
+#   combined_*       = 9 audio + mean_similarity + TF-IDF
+#   combined_nosim_* = 9 audio + TF-IDF (no mean_similarity)
 # =====================================================================
 
 # ---------------------------------------------------------------------
@@ -186,7 +187,7 @@ say("  rows with use_for_model = 1: ", format(n_ufm, big.mark = ","))
 if (n_all - n_lyr_flag_all != n_ufm) {
   say("WARNING: base rows minus lyrics_dup_flag rows (", format(n_all - n_lyr_flag_all, big.mark = ","),
       ") differ from use_for_model = 1 (", format(n_ufm, big.mark = ","), "). Check use_for_model.")
-  } else say("Check: base rows minus lyrics_dup_flag rows = use_for_model rows -> PASS")
+} else say("Check: base rows minus lyrics_dup_flag rows = use_for_model rows -> PASS")
 if (!is.na(EXPECTED_MODEL_READY) && n_ufm != EXPECTED_MODEL_READY)
   say("WARNING: expected ", format(EXPECTED_MODEL_READY, big.mark = ","), " model_ready rows, found ", format(n_ufm, big.mark = ","))
 
@@ -538,7 +539,8 @@ with_tfidf <- scaled_all %>% tf_fun() %>% ml_transform(idf_model, .)
 hdr("STEP 10: assemble vectors and class weights")
 a9  <- ft_vector_assembler(sc, input_cols = paste0("s_", AUDIO9), output_col = "f_audio9")
 ac  <- ft_vector_assembler(sc, input_cols = c(paste0("s_", AUDIO9), "s_mean_similarity", "tfidf"), output_col = "f_combined")
-assembled <- with_tfidf %>% ml_transform(a9, .) %>% ml_transform(ac, .)
+acn <- ft_vector_assembler(sc, input_cols = c(paste0("s_", AUDIO9), "tfidf"), output_col = "f_combined_nosim")
+assembled <- with_tfidf %>% ml_transform(a9, .) %>% ml_transform(ac, .) %>% ml_transform(acn, .)
 
 cls_cnt <- sdf_sql(sc, "SELECT label, COUNT(*) AS n FROM scaled_all WHERE split = 'train' GROUP BY label ORDER BY label") %>% collect()
 if (nrow(cls_cnt) != length(CLASSES)) stop("A class is missing from train. Cannot compute class weights.")
@@ -550,7 +552,7 @@ say_df(cls_cnt %>% mutate(weight = round(weight, 4)) %>% select(label, emotion, 
 readr::write_csv(cls_cnt %>% select(label, emotion, n, weight), file.path(RES_DIR, "class_weights.csv"))
 w_expr <- paste0("CASE label ", paste(sprintf("WHEN %d.0 THEN %.15g", cls_cnt$label, cls_cnt$weight), collapse = " "), " END")
 
-reg(assembled %>% select(row_id, artist_key, emotion, label, split, f_audio9, tfidf, f_combined), "assembled")
+reg(assembled %>% select(row_id, artist_key, emotion, label, split, f_audio9, tfidf, f_combined, f_combined_nosim), "assembled")
 final <- sdf_sql(sc, sprintf("SELECT *, %s AS weight FROM assembled", w_expr))
 
 FINAL_PATH <- file.path(TMP_DIR, "final_all.parquet")
@@ -559,16 +561,18 @@ spark_write_parquet(final, FINAL_PATH, mode = "overwrite")
 fin <- spark_read_parquet(sc, "final_all", FINAL_PATH, memory = FALSE)
 
 # ---------------------------------------------------------------------
-# 11. WRITE, CHECK AND COPY THE SIX FILES
+# 11. WRITE, CHECK AND COPY THE EIGHT FILES
 # ---------------------------------------------------------------------
-hdr("STEP 11: write the six parquet files")
+hdr("STEP 11: write the eight parquet files")
 out_specs <- list(
   audio_train    = "SELECT row_id, artist_key, emotion, label, weight, f_audio9 AS features FROM final_all WHERE split = 'train'",
   audio_test     = "SELECT row_id, artist_key, emotion, label, f_audio9 AS features FROM final_all WHERE split = 'test'",
   lyrics_train   = "SELECT row_id, artist_key, emotion, label, weight, tfidf AS features FROM final_all WHERE split = 'train'",
   lyrics_test    = "SELECT row_id, artist_key, emotion, label, tfidf AS features FROM final_all WHERE split = 'test'",
   combined_train = "SELECT row_id, artist_key, emotion, label, weight, f_combined AS features FROM final_all WHERE split = 'train'",
-  combined_test  = "SELECT row_id, artist_key, emotion, label, f_combined AS features FROM final_all WHERE split = 'test'"
+  combined_test  = "SELECT row_id, artist_key, emotion, label, f_combined AS features FROM final_all WHERE split = 'test'",
+  combined_nosim_train = "SELECT row_id, artist_key, emotion, label, weight, f_combined_nosim AS features FROM final_all WHERE split = 'train'",
+  combined_nosim_test  = "SELECT row_id, artist_key, emotion, label, f_combined_nosim AS features FROM final_all WHERE split = 'test'"
 )
 
 counts <- data.frame(file = character(), rows = numeric())
@@ -593,8 +597,11 @@ n_unmatched <- function(a, b) sdf_sql(sc, sprintf(
 for (sp in c("train", "test")) {
   m1 <- n_unmatched(paste0("lyrics_", sp), paste0("audio_", sp))
   m2 <- n_unmatched(paste0("combined_", sp), paste0("audio_", sp))
+  m3 <- n_unmatched(paste0("combined_nosim_", sp), paste0("audio_", sp))
   say("row_id alignment (", sp, "): lyrics rows missing from audio = ", m1,
-      ", combined rows missing from audio = ", m2, " -> ", if (m1 == 0 && m2 == 0) "PASS" else "FAIL")
+      ", combined rows missing from audio = ", m2,
+      ", combined_nosim rows missing from audio = ", m3,
+      " -> ", if (m1 == 0 && m2 == 0 && m3 == 0) "PASS" else "FAIL")
 }
 
 fe <- sdf_sql(sc, "SELECT split, emotion, COUNT(*) AS n FROM final_all GROUP BY split, emotion ORDER BY split, emotion") %>% collect()
@@ -602,7 +609,7 @@ say("Final emotion counts per split:"); say_df(fe)
 
 # Close Spark, then copy files to data/processed
 spark_disconnect(sc)
-say("Copying the six files to ", FEATURE_DIR, " ...")
+say("Copying the eight files to ", FEATURE_DIR, " ...")
 for (nm in names(out_specs)) {
   src <- file.path(WORK_DIR, paste0(nm, ".parquet"))
   dst <- file.path(FEATURE_DIR, paste0(nm, ".parquet"))
@@ -628,7 +635,8 @@ say("Rows: raw ", format(n_raw_rows, big.mark = ","), " -> dup_flag/emotion filt
     " -> final ", format(n_dedup, big.mark = ","))
 say("Train / test rows  : ", format(counts$rows[1], big.mark = ","), " / ", format(counts$rows[2], big.mark = ","))
 say("Vector sizes       : audio = 9 | lyrics = ", n_text, " | combined = ", 10 + n_text,
-    " (first 9 = audio, 10th = mean_similarity, rest = TF-IDF)")
+    " | combined_nosim = ", 9 + n_text,
+    " (combined: first 9 = audio, 10th = mean_similarity, rest = TF-IDF; combined_nosim: first 9 = audio, rest = TF-IDF)")
 say("Elapsed            : ", round(difftime(Sys.time(), T0, units = "mins"), 1), " minutes")
 say("Feature files      : ", FEATURE_DIR)
 say("Log and tables     : ", RES_DIR)
