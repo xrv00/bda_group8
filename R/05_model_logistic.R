@@ -31,7 +31,7 @@ WORK_ROOT <- Sys.getenv("BDA_WORK_ROOT",
                         else file.path(path.expand("~"), "BDA_work"))
 
 CLASSES <- c("anger", "fear", "joy", "love", "sadness", "surprise")   # labels 0..5, set in 02_features.R
-SETS    <- c("audio", "lyrics", "combined")   # trained in this order, one after another
+SETS    <- c("audio", "lyrics", "combined", "combined_nosim")   # trained in this order, one after another
 
 # ---------------------------------------------------------------------
 # SECTION 1 - PACKAGES, LOGGING, SPARK CONNECTION
@@ -200,7 +200,7 @@ n_dup <- sum(duplicated(pc[, c("row_id", "feature_set")]))
 if (n_dup > 0) stop("Duplicate (row_id, feature_set) pairs in the combined predictions: ", n_dup)
 readr::write_csv(pc, file.path(PRED_DIR, "predictions_logistic_regression.csv"))
 say("Saved: ", file.path(PRED_DIR, "predictions_logistic_regression.csv"),
-    " (", format(nrow(pc), big.mark = ","), " rows = 3 feature sets x test rows)")
+    " (", format(nrow(pc), big.mark = ","), " rows = ", length(SETS), " feature sets x test rows)")
 
 # ---------------------------------------------------------------------
 # SECTION 5 - SUMMARY
