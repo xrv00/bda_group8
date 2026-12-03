@@ -1,0 +1,10 @@
+model,feature_set,macro_f1,f1_surprise
+naive_bayes,lyrics,0.334,0.1102
+naive_bayes,audio_lyrics,0.3337,0.11
+naive_bayes,combined_sim,0.3336,0.1101
+logistic_regression,lyrics,0.4442,0.2047
+logistic_regression,audio_lyrics,0.4436,0.2038
+logistic_regression,combined_sim,0.4539,0.2498
+random_forest,lyrics,0.3699,0.3363
+random_forest,audio_lyrics,0.3616,0.332
+random_forest,combined_sim,0.3397,0.2079

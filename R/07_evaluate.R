@@ -1,9 +1,9 @@
 # ==============================================================================
 # 07_evaluate.R
 #
-# Purpose:  Evaluate all 3 models x 3 feature sets with one shared metric
+# Purpose:  Evaluate all 3 models x 4 feature sets with one shared metric
 #           implementation, compare against a majority-class baseline, and
-#           export metrics tables plus two PNG plots.
+#           export metrics tables plus confusion/F1 plots.
 #
 # Inputs:   outputs/predictions_naive_bayes.csv
 #           outputs/predictions_logistic_regression.csv
@@ -67,7 +67,7 @@ OUT_DIR <- "outputs"
 DATA_DIR <- file.path("data", "processed")
 
 CLASSES <- c("anger", "fear", "joy", "love", "sadness", "surprise")
-FEATURE_SETS <- c("audio", "lyrics", "combined")
+FEATURE_SETS <- c("audio", "lyrics", "audio_lyrics", "combined_sim")
 MODELS <- c("naive_bayes", "logistic_regression", "random_forest")
 
 MODEL_FILES <- c(
@@ -78,9 +78,9 @@ MODEL_FILES <- c(
 
 # Plot sizes for easy teammate adjustment
 PLOT4_SIZE     <- c(width = 6.2, height = 5.4)
-PLOT4B_SIZE    <- c(width = 14, height = 5.5)
-PLOT4_ALL_SIZE <- c(width = 16, height = 12)
-PLOT5_SIZE     <- c(width = 9, height = 11.5)
+PLOT4B_SIZE    <- c(width = 18, height = 5.5)
+PLOT4_ALL_SIZE <- c(width = 20, height = 12)
+PLOT5_SIZE     <- c(width = 10, height = 11.5)
 
 # ------------------------------------------------------------------------------
 # Normalisation and input checks
@@ -469,15 +469,20 @@ cat(sprintf(
   best$model, best$feature_set, best$macro_f1, best$accuracy
 ))
 
-cat("\nCombined vs single feature sets (macro F1):\n")
+cat("\nAudio+lyrics vs lyrics (audio effect, macro F1):\n")
 for (nm in MODELS) {
   m <- model_metrics[model_metrics$model == nm, ]
   f <- function(fs) m$macro_f1[m$feature_set == fs]
-  cat(sprintf(
-    "  %-20s combined %.4f vs audio %.4f (%s) | vs lyrics %.4f (%s)\n",
-    nm, f("combined"), f("audio"), ifelse(f("combined") > f("audio"), "BETTER", "NOT BETTER"),
-    f("lyrics"), ifelse(f("combined") > f("lyrics"), "BETTER", "NOT BETTER")
-  ))
+  cat(sprintf("  %-20s lyrics %.4f -> audio_lyrics %.4f (%+.4f)\n",
+              nm, f("lyrics"), f("audio_lyrics"), f("audio_lyrics") - f("lyrics")))
+}
+
+cat("\nSimilarity effect: audio_lyrics vs combined_sim (macro F1):\n")
+for (nm in MODELS) {
+  m <- model_metrics[model_metrics$model == nm, ]
+  f <- function(fs) m$macro_f1[m$feature_set == fs]
+  cat(sprintf("  %-20s audio_lyrics %.4f -> combined_sim %.4f (%+.4f)\n",
+              nm, f("audio_lyrics"), f("combined_sim"), f("combined_sim") - f("audio_lyrics")))
 }
 
 weak <- metrics_per_class[

@@ -1,15 +1,17 @@
 # ==============================================================================
 # 06_model_random_forest.R
 #
-# Purpose:  Train Spark MLlib Random Forest on audio, lyric and combined feature
-#           sets, predict on the TEST sets only, and export one tidy CSV.
+# Purpose:  Train Spark MLlib Random Forest on audio, lyrics, audio_lyrics and
+#           combined_sim feature sets, predict on the TEST sets only, and export
+#           one tidy CSV.
 #
 # Inputs:   data/processed/audio_{train,test}.parquet
-#           data/processed/lyrics_{train,test}.parquet   (feature_set = "lyrics")
-#           data/processed/combined_{train,test}.parquet
+#           data/processed/lyrics_{train,test}.parquet
+#           data/processed/combined_nosim_{train,test}.parquet  (feature_set = "audio_lyrics")
+#           data/processed/combined_{train,test}.parquet        (feature_set = "combined_sim")
 #
-# Outputs:  output/predictions_random_forest.csv         (all three sets)
-#           output/predictions_random_forest_partial.csv (smoke test / failures)
+# Outputs:  outputs/predictions_random_forest.csv         (all four sets)
+#           outputs/predictions_random_forest_partial.csv (partial/failures)
 #
 # Notes:    sparklyr 1.9.6 ml_random_forest() has no weight_col argument, so the
 #           underlying RandomForestClassifier estimator is used and its Java
@@ -30,8 +32,8 @@ suppressPackageStartupMessages({
 # ------------------------------------------------------------------------------
 
 # Smoke test first with `feature_sets_to_run <- "audio"`; once its checks
-# pass, use all three sets for the final export.
-feature_sets_to_run <- c("audio", "lyric", "combined")
+# pass, use all four sets for the final export.
+feature_sets_to_run <- c("audio", "lyrics", "audio_lyrics", "combined_sim")
 
 MODEL_CFG <- list(
   num_trees = 50,
@@ -44,8 +46,18 @@ MODEL_CFG <- list(
 SPARK_VERSION <- "3.5.1"
 DATA_DIR <- file.path("data", "processed")
 OUT_DIR <- "outputs"
-FILE_MAP <- c(audio = "audio", lyric = "lyrics", combined = "combined")
-OUTPUT_LABEL <- c(audio = "audio", lyric = "lyrics", combined = "combined")
+FILE_MAP <- c(
+  audio = "audio",
+  lyrics = "lyrics",
+  audio_lyrics = "combined_nosim",
+  combined_sim = "combined"
+)
+OUTPUT_LABEL <- c(
+  audio = "audio",
+  lyrics = "lyrics",
+  audio_lyrics = "audio_lyrics",
+  combined_sim = "combined_sim"
+)
 ALL_SETS <- unname(OUTPUT_LABEL)
 WEIGHT_COL <- "weight"
 
