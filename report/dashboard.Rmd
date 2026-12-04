@@ -82,8 +82,8 @@ body, h1, .kpi, .cap, .foot { font-family: "Segoe UI", Arial, sans-serif; }
 <div class="kpis">
 <div class="kpi"><div class="num">492,943</div><div class="lab">songs after cleaning</div></div>
 <div class="kpi"><div class="num">98,950</div><div class="lab">test songs (split by artist)</div></div>
-<div class="kpi"><div class="num">4.9&times;</div><div class="lab">better than the baseline (always picking joy)</div></div>
-<div class="kpi"><div class="num">0.454</div><div class="lab">best Macro F1 (logistic regression, combined)</div></div>
+<div class="kpi"><div class="num">4.9&times;</div><div class="lab"> higher Macro F1 than always picking joy (baseline)</div></div>
+<div class="kpi"><div class="num">0.454</div><div class="lab">best Macro F1 (logistic regression, all features)</div></div>
 </div>
 
 ```{r, results = "asis"}
@@ -91,13 +91,13 @@ cat('<div class="story">',
     tile("plot1_emotion_distribution.png", "R/03_eda.R", "p1",
          "Accuracy would hide poor results on rare emotions, so Macro F1 is used."),
     tile("plot5_macro_f1.png", "R/07_evaluate.R", "p5",
-         "Lyrics beat audio for every model. Adding audio to lyrics gains only 0.01."),
+         "Lyrics beat audio for every model, and adding audio to lyrics does not help."),
     tile("plot2_valence_by_emotion.png", "R/03_eda.R", "p2",
          "Valence overlaps across emotions, which suggests audio alone will struggle."),
     tile("plot4_confusion.png", "R/07_evaluate.R", "p4",
          "The best model finds 51–61% of each emotion, but most of its surprise guesses are wrong."),
     tile("plot6_similarity_by_emotion.png", "R/03_eda.R", "p6",
-         "Similarity can help spot surprise songs, but not the other five emotions."),
+         "Similarity can help spot surprise songs, but adds little for the other five emotions."),
     '</div>')
 ```
 
