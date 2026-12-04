@@ -70,6 +70,24 @@ CLASSES <- c("anger", "fear", "joy", "love", "sadness", "surprise")
 FEATURE_SETS <- c("audio", "lyrics", "audio_lyrics", "combined_sim")
 MODELS <- c("naive_bayes", "logistic_regression", "random_forest")
 
+MODEL_DISPLAY <- c(
+  naive_bayes = "Naive Bayes",
+  logistic_regression = "Logistic regression",
+  random_forest = "Random forest"
+)
+FEATURE_SET_DISPLAY <- c(
+  audio = "Audio",
+  lyrics = "Lyrics",
+  audio_lyrics = "Audio + lyrics",
+  combined_sim = "All features"
+)
+FEATURE_SET_DISPLAY_P5 <- c(
+  audio = "Audio",
+  lyrics = "Lyrics",
+  audio_lyrics = "Audio + lyrics",
+  combined_sim = "All features (+ similarity)"
+)
+
 MODEL_FILES <- c(
   naive_bayes = "predictions_naive_bayes.csv",
   logistic_regression = "predictions_logistic_regression.csv",
@@ -121,6 +139,8 @@ normalise_predictions <- function(df, model_name) {
   )
 
   out$feature_set[out$feature_set == "lyric"] <- "lyrics"
+  out$feature_set[out$feature_set == "combined_nosim"] <- "audio_lyrics"
+  out$feature_set[out$feature_set == "combined"] <- "combined_sim"
   bad_sets <- setdiff(unique(out$feature_set), FEATURE_SETS)
   if (length(bad_sets)) stop("unknown feature_set: ", paste(bad_sets, collapse = ", "))
   bad_labels <- setdiff(unique(c(out$actual, out$predicted)), CLASSES)
@@ -319,7 +339,7 @@ p4 <- ggplot(cm_best, aes(x = predicted, y = actual, fill = prop)) +
   scale_colour_identity() +
   scale_fill_gradient(low = "white", high = "#08306B", limits = c(0, 1), name = "Proportion of\nactual class") +
   labs(
-    title = paste0("Confusion matrix: ", best_model, " / ", best_fs),
+    title = paste0("Confusion matrix: ", MODEL_DISPLAY[[best_model]], ", ", tolower(FEATURE_SET_DISPLAY[[best_fs]])),
     subtitle = "Rows = actual emotion, normalised by actual class count",
     x = "Predicted emotion", y = "Actual emotion"
   ) +
@@ -334,7 +354,7 @@ p4 <- ggplot(cm_best, aes(x = predicted, y = actual, fill = prop)) +
 ggsave(file.path(OUT_DIR, "plot4_confusion.png"), p4,
        width = PLOT4_SIZE[["width"]], height = PLOT4_SIZE[["height"]], dpi = 300, bg = "white")
 
-# Plot 4b: best model across audio, lyrics, combined (1 x 3)
+# Plot 4b: best model across four feature sets (1 x 4)
 cm_best_model <- cm_all[cm_all$model == best_model, ]
 cm_best_model$feature_set <- factor(cm_best_model$feature_set, levels = FEATURE_SETS)
 cm_best_model$label_colour <- ifelse(cm_best_model$prop > 0.5, "white", "grey20")
@@ -349,10 +369,10 @@ p4b <- ggplot(cm_best_model, aes(x = predicted, y = actual, fill = prop)) +
   ) +
   geom_text(aes(label = sprintf("%.2f", prop), colour = label_colour), size = 3.2, fontface = "bold") +
   scale_colour_identity() +
-  facet_wrap(~ feature_set, nrow = 1) +
+  facet_wrap(~ feature_set, nrow = 1, labeller = labeller(feature_set = FEATURE_SET_DISPLAY)) +
   scale_fill_gradient(low = "white", high = "#08306B", limits = c(0, 1), name = "Proportion of actual class") +
   labs(
-    title = paste0("Confusion matrices by feature set: ", best_model),
+    title = paste0("Confusion matrices by feature set: ", MODEL_DISPLAY[[best_model]]),
     subtitle = "Rows = actual emotion, normalised by actual class count",
     x = "Predicted emotion", y = "Actual emotion"
   ) +
@@ -369,13 +389,13 @@ p4b <- ggplot(cm_best_model, aes(x = predicted, y = actual, fill = prop)) +
 ggsave(file.path(OUT_DIR, "plot4b_confusion_by_featureset.png"), p4b,
        width = PLOT4B_SIZE[["width"]], height = PLOT4B_SIZE[["height"]], dpi = 300, bg = "white")
 
-# Plot 4 (all): fixed 9-panel grid
+# Plot 4 (all): fixed 12-panel grid
 cm_all$label_colour <- ifelse(cm_all$prop > 0.5, "white", "grey20")
 p4_all <- ggplot(cm_all, aes(x = predicted, y = actual, fill = prop)) +
   geom_tile(colour = "white", linewidth = 0.2) +
   geom_text(aes(label = sprintf("%.2f", prop), colour = label_colour), size = 2.1) +
   scale_colour_identity() +
-  facet_grid(model ~ feature_set) +
+  facet_grid(model ~ feature_set, labeller = labeller(model = MODEL_DISPLAY, feature_set = FEATURE_SET_DISPLAY)) +
   scale_fill_gradient(low = "white", high = "#08306B", limits = c(0, 1), name = "Proportion of actual class") +
   labs(
     title = "Confusion matrices by model and feature set",
@@ -438,6 +458,7 @@ p5 <- ggplot(p5_data, aes(x = feature_set, y = macro_f1, fill = model)) +
   ) +
   coord_cartesian(clip = "off") +
   scale_fill_manual(values = cb_palette, labels = model_labels, name = "Model") +
+  scale_x_discrete(labels = FEATURE_SET_DISPLAY_P5) +
   scale_y_continuous(limits = c(0, 0.55), breaks = seq(0, 0.5, 0.1), expand = c(0, 0)) +
   labs(
     title = "Macro F1 by model and feature set",
