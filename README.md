@@ -23,9 +23,9 @@ This project predicts the emotion of a song using audio features, lyrics, and bo
 | R/01_ingest.R | Download, parse JSONL, clean, write parquet and SQLite |
 | R/02_features.R | Train/test split, TF-IDF, audio, lyrics and combined feature sets |
 | R/03_eda.R | SQL queries, plots 1 to 3 and 6 |
-| R/04_model_naive_bayes.R | Naive Bayes on the 3 feature sets |
-| R/05_model_logistic.R | Logistic regression on the 3 feature sets |
-| R/06_model_random_forest.R | Random forest on the 3 feature sets |
+| R/04_model_naive_bayes.R | Naive Bayes on the 4 feature sets |
+| R/05_model_logistic.R | Logistic regression on the 4 feature sets |
+| R/06_model_random_forest.R | Random forest on the 4 feature sets |
 | R/07_evaluate.R | Metrics, majority-class baseline, confusion-matrix plots, macro-F1 plot |
 | R/eval_utils.R | Shared evaluation functions (macro F1, confusion matrix) |
 | sql/ | SQL queries and views |
