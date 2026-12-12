@@ -1,6 +1,6 @@
 # 05_model_logistic.R
 # Owner: Ong Chia Yin (Data Scientist)
-# Purpose: Logistic regression on the 3 feature sets
+# Purpose: Logistic regression on the 4 feature sets
 # AI-assisted (Claude), 21 Nov 2026
 
 
@@ -32,6 +32,7 @@ WORK_ROOT <- Sys.getenv("BDA_WORK_ROOT",
 
 CLASSES <- c("anger", "fear", "joy", "love", "sadness", "surprise")   # labels 0..5, set in 02_features.R
 SETS    <- c("audio", "lyrics", "combined", "combined_nosim")   # trained in this order, one after another
+SET_NAMES <- c(audio = "audio", lyrics = "lyrics", combined_nosim = "audio_lyrics", combined = "combined_sim")   # renames in the outputs, same as 07_evaluate.R
 
 # ---------------------------------------------------------------------
 # SECTION 1 - PACKAGES, LOGGING, SPARK CONNECTION
@@ -106,7 +107,7 @@ say("Format check: PASS (row_id, emotion, label, features; weight in train files
 
 # ---------------------------------------------------------------------
 # SECTION 3 - TRAIN AND PREDICT, ONE FEATURE SET AT A TIME
-# The same code runs for every set, so all three get identical settings.
+# The same code runs for every set, so all of them get identical settings.
 # ---------------------------------------------------------------------
 
 hdr("STEP 3: logistic regression (multinomial, Spark default hyperparameters, class weights from train)")
@@ -123,7 +124,7 @@ get_iterations <- function(model) {
 
 summary_rows <- list(); preds <- list()
 for (nm in SETS) {
-  say("\n--- ", nm, " ---")
+  say("\n--- ", SET_NAMES[[nm]], " (files: ", nm, "_train/test.parquet) ---")
   # label and weight are stored as decimals; Spark ML needs doubles
   tr <- sdf_sql(sc, sprintf("SELECT CAST(label AS DOUBLE) AS label, CAST(weight AS DOUBLE) AS weight, features
                              FROM in_%s_train", nm))
@@ -170,7 +171,7 @@ for (nm in SETS) {
   if (anyDuplicated(p$row_id)) stop("Duplicate row_id in the predictions for ", nm)
   
   out <- data.frame(row_id = p$row_id, emotion = p$emotion,
-                    prediction = CLASSES[p$prediction + 1], feature_set = nm,
+                    prediction = CLASSES[p$prediction + 1], feature_set = SET_NAMES[[nm]],
                     stringsAsFactors = FALSE)
   preds[[nm]] <- out
   say("Test rows predicted: ", format(nrow(out), big.mark = ","))
@@ -180,7 +181,7 @@ for (nm in SETS) {
       paste(sprintf("%s=%s", CLASSES, formatC(as.integer(table(factor(out$prediction, levels = CLASSES))),
                                               big.mark = ",", format = "d")), collapse = ", "))
   
-  summary_rows[[nm]] <- data.frame(feature_set = nm, train_rows = n_train, test_rows = n_test,
+  summary_rows[[nm]] <- data.frame(feature_set = SET_NAMES[[nm]], train_rows = n_train, test_rows = n_test,
                                    n_features = n_feat, train_seconds = train_sec,
                                    iterations = iters, converged = converged)
 }
@@ -194,7 +195,7 @@ train_summary <- do.call(rbind, summary_rows)
 readr::write_csv(train_summary, file.path(RES_DIR, "lr_training_summary.csv"))
 say("Saved: lr_training_summary.csv")
 
-# Save all three sets in one file
+# Save all four sets in one file
 pc <- do.call(rbind, preds[SETS])
 n_dup <- sum(duplicated(pc[, c("row_id", "feature_set")]))
 if (n_dup > 0) stop("Duplicate (row_id, feature_set) pairs in the combined predictions: ", n_dup)
