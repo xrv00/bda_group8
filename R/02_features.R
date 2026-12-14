@@ -19,8 +19,8 @@
 # Feature sets
 #   audio_*          = 9 scaled audio values
 #   lyrics_*         = TF-IDF vector
-#   combined_sim_*       = 9 audio + mean_similarity + TF-IDF
 #   audio_lyrics_* = 9 audio + TF-IDF (no mean_similarity)
+#   combined_sim_*       = 9 audio + mean_similarity + TF-IDF
 # =====================================================================
 
 # ---------------------------------------------------------------------
@@ -569,10 +569,10 @@ out_specs <- list(
   audio_test     = "SELECT row_id, artist_key, emotion, label, f_audio9 AS features FROM final_all WHERE split = 'test'",
   lyrics_train   = "SELECT row_id, artist_key, emotion, label, weight, tfidf AS features FROM final_all WHERE split = 'train'",
   lyrics_test    = "SELECT row_id, artist_key, emotion, label, tfidf AS features FROM final_all WHERE split = 'test'",
-  combined_sim_train = "SELECT row_id, artist_key, emotion, label, weight, f_combined AS features FROM final_all WHERE split = 'train'",
-  combined_sim_test  = "SELECT row_id, artist_key, emotion, label, f_combined AS features FROM final_all WHERE split = 'test'",
   audio_lyrics_train = "SELECT row_id, artist_key, emotion, label, weight, f_audio_lyrics AS features FROM final_all WHERE split = 'train'",
-  audio_lyrics_test  = "SELECT row_id, artist_key, emotion, label, f_audio_lyrics AS features FROM final_all WHERE split = 'test'"
+  audio_lyrics_test  = "SELECT row_id, artist_key, emotion, label, f_audio_lyrics AS features FROM final_all WHERE split = 'test'",
+  combined_sim_train = "SELECT row_id, artist_key, emotion, label, weight, f_combined AS features FROM final_all WHERE split = 'train'",
+  combined_sim_test  = "SELECT row_id, artist_key, emotion, label, f_combined AS features FROM final_all WHERE split = 'test'"
 )
 
 counts <- data.frame(file = character(), rows = numeric())
@@ -596,11 +596,11 @@ n_unmatched <- function(a, b) sdf_sql(sc, sprintf(
   "SELECT COUNT(*) AS n FROM chk_%s x LEFT ANTI JOIN chk_%s y ON x.row_id = y.row_id", a, b)) %>% collect() %>% pull(n)
 for (sp in c("train", "test")) {
   m1 <- n_unmatched(paste0("lyrics_", sp), paste0("audio_", sp))
-  m2 <- n_unmatched(paste0("combined_sim_", sp), paste0("audio_", sp))
-  m3 <- n_unmatched(paste0("audio_lyrics_", sp), paste0("audio_", sp))
+  m2 <- n_unmatched(paste0("audio_lyrics_", sp), paste0("audio_", sp))
+  m3 <- n_unmatched(paste0("combined_sim_", sp), paste0("audio_", sp))
   say("row_id alignment (", sp, "): lyrics rows missing from audio = ", m1,
-      ", combined rows missing from audio = ", m2,
-      ", audio_lyrics rows missing from audio = ", m3,
+      ", audio_lyrics rows missing from audio = ", m2,
+      ", combined rows missing from audio = ", m3,
       " -> ", if (m1 == 0 && m2 == 0 && m3 == 0) "PASS" else "FAIL")
 }
 
@@ -634,9 +634,9 @@ say("Rows: raw ", format(n_raw_rows, big.mark = ","), " -> dup_flag/emotion filt
     " -> cleaned-lyric duplicates removed ", format(n_resid_removed, big.mark = ","),
     " -> final ", format(n_dedup, big.mark = ","))
 say("Train / test rows  : ", format(counts$rows[1], big.mark = ","), " / ", format(counts$rows[2], big.mark = ","))
-say("Vector sizes       : audio = 9 | lyrics = ", n_text, " | combined = ", 10 + n_text,
-    " | audio_lyrics = ", 9 + n_text,
-    " (combined: first 9 = audio, 10th = mean_similarity, rest = TF-IDF; audio_lyrics: first 9 = audio, rest = TF-IDF)")
+say("Vector sizes       : audio = 9 | lyrics = ", n_text, " | audio_lyrics = ", 9 + n_text,
+    " | combined = ", 10 + n_text,
+    " (audio_lyrics: first 9 = audio, rest = TF-IDF; combined: first 9 = audio, 10th = mean_similarity, rest = TF-IDF)")
 say("Elapsed            : ", round(difftime(Sys.time(), T0, units = "mins"), 1), " minutes")
 say("Feature files      : ", FEATURE_DIR)
 say("Log and tables     : ", RES_DIR)
