@@ -1,9 +1,9 @@
 # 04_model_naive_bayes.R
 # Owner: Tam Yi Qing (Spark Feature Engineer)
-# Purpose: Naive Bayes on the 3 feature sets
+# Purpose: Naive Bayes on the 4 feature sets
 # AI-assisted (Claude), 20 Nov 2026
 # =====================================================================
-# Reads : data/processed/{audio,lyrics,combined,combined_nosim}_{train,test}.parquet
+# Reads : data/processed/{audio,lyrics,combined_sim,audio_lyrics}_{train,test}.parquet
 # Model : multinomial Naive Bayes, smoothing 1.0, class weights
 # Writes: predictions_naive_bayes.csv, nb_log.txt
 # =====================================================================
@@ -62,8 +62,8 @@ if (.Platform$OS.type == "windows") {
 }
 
 need_files <- paste0(c("audio_train", "audio_test", "lyrics_train", "lyrics_test",
-                       "combined_train", "combined_test",
-                       "combined_nosim_train", "combined_nosim_test"), ".parquet")
+                       "audio_lyrics_train", "audio_lyrics_test",
+                       "combined_sim_train", "combined_sim_test"), ".parquet")
 gone <- need_files[!file.exists(file.path(IN_DIR, need_files))]
 if (length(gone)) stop("Missing in ", IN_DIR, ": ", paste(gone, collapse = ", "),
                        ". Run R/02_features.R in the same mode first.")
@@ -94,8 +94,8 @@ for (nm in sub("\\.parquet$", "", need_files)) {
               paste(colnames(t), collapse = ", ")))
 }
 need_cols <- c("row_id", "emotion", "label", "features")
-for (nm in c("audio_train", "audio_test", "lyrics_train", "lyrics_test", "combined_train", "combined_test",
-             "combined_nosim_train", "combined_nosim_test")) {
+for (nm in c("audio_train", "audio_test", "lyrics_train", "lyrics_test", "audio_lyrics_train", "audio_lyrics_test",
+             "combined_sim_train", "combined_sim_test")) {
   cc <- colnames(tbl(sc, paste0("in_", nm)))
   if (!all(need_cols %in% cc)) stop(nm, " lacks columns: ", paste(setdiff(need_cols, cc), collapse = ", "))
   if (grepl("_train$", nm) && !"weight" %in% cc) stop(nm, " has no weight column.")
@@ -109,8 +109,8 @@ hdr(paste0("STEP 3: Naive Bayes (multinomial, smoothing = ", SMOOTHING, ", class
 sets <- list(
   audio    = list(tr = "in_audio_train",    te = "in_audio_test"),
   lyrics   = list(tr = "in_lyrics_train",   te = "in_lyrics_test"),
-  combined = list(tr = "in_combined_train", te = "in_combined_test"),
-  combined_nosim = list(tr = "in_combined_nosim_train", te = "in_combined_nosim_test"))
+  audio_lyrics = list(tr = "in_audio_lyrics_train", te = "in_audio_lyrics_test"),
+  combined_sim = list(tr = "in_combined_sim_train", te = "in_combined_sim_test"))
 
 preds <- list()
 for (nm in names(sets)) {
@@ -159,7 +159,7 @@ say("All feature sets use same rows: ",
 # 4. SAVE OUTPUTS
 # ---------------------------------------------------------------------
 hdr("STEP 4: save outputs")
-main_sets <- c("audio", "lyrics", "combined", "combined_nosim")
+main_sets <- c("audio", "lyrics", "audio_lyrics", "combined_sim")
 pc <- do.call(rbind, preds[main_sets])
 readr::write_csv(pc, file.path(PRED_DIR, "predictions_naive_bayes.csv"))
 say("Saved: ", file.path(PRED_DIR, "predictions_naive_bayes.csv"))
