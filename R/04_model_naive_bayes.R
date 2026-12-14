@@ -18,7 +18,8 @@ CORES         <- 4         # CPU cores for Spark
 SMOOTHING     <- 1.0       # Naive Bayes smoothing
 
 # Project root (fixed folder, all outputs are saved inside it)
-PROJECT_ROOT <- "C:/Users/USER/OneDrive - ums.edu.my/Desktop/BDA/BDA"
+PROJECT_ROOT <- normalizePath(getwd(), winslash = "/")
+if (basename(PROJECT_ROOT) == "R") PROJECT_ROOT <- dirname(PROJECT_ROOT)
 if (!dir.exists(PROJECT_ROOT)) stop("PROJECT_ROOT does not exist: ", PROJECT_ROOT)
 setwd(PROJECT_ROOT)
 
