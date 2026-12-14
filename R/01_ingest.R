@@ -3,7 +3,7 @@
 # KD44103 Big Data Analytics | Owner: Harvey Maxwell Henry
 #
 # One run does everything:
-#   1. scripted Kaggle download (falls back to a file placed in /dataset)
+#   1. scripted Kaggle download (also checks data/raw/ and legacy dataset/)
 #   2. parse the JSONL in Spark (sparklyr) and flatten the nested fields
 #   3. clean: type casts, duplicates, missing values, IQR outliers, genres
 #   4. flag duplicates two ways (never dropped):
@@ -16,8 +16,8 @@
 #              set it back to NULL for the full dataset (30-60 minutes).
 #
 # Produces
-#   data/clean/spotify_clean.parquet/      -> Yi Qing (feature engineering)
-#   data/clean/spotify_structured.sqlite   -> Chia Yin (EDA)
+#   data/processed/spotify_clean.parquet/      -> Yi Qing (feature engineering)
+#   data/processed/spotify_structured.sqlite   -> Chia Yin (EDA)
 #   logs/ingestion_log.txt, logs/step_row_counts.csv
 #   docs/data_dictionary.csv/.md, imputation_medians.csv, iqr_bounds.csv,
 #   docs/duplicates_summary.csv, stage1_verification.csv,
@@ -32,12 +32,24 @@ suppressPackageStartupMessages({
 })
 
 # ---------------------------------------------------------------------
-# 0. CONFIG  (edit PROJECT_DIR and DATA_DIR if your folders are different)
+# 0. CONFIG (run from the repository/project root in RStudio)
 # ---------------------------------------------------------------------
-PROJECT_DIR <- "C:/Users/60145/Desktop/BDA/BDA_Stage1_R"
-DATA_DIR    <- file.path(PROJECT_DIR, "dataset")   # folder holding the JSON file
-if (!dir.exists(PROJECT_DIR)) stop("PROJECT_DIR does not exist: ", PROJECT_DIR)
+# The repository stores scripts in R/, so accept either the project root or R/.
+# Do not hardcode a developer-specific machine path.
+PROJECT_DIR <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+if (basename(PROJECT_DIR) == "R") PROJECT_DIR <- dirname(PROJECT_DIR)
 setwd(PROJECT_DIR)
+script_candidates <- c(file.path(PROJECT_DIR, "R", "01_ingest.R"),
+                       file.path(PROJECT_DIR, "01_ingest.R"))
+if (!any(file.exists(script_candidates))) {
+  stop(
+    "Run 01_ingest.R with the project root as the working directory.\n",
+    "Expected R/01_ingest.R or 01_ingest.R under: ", PROJECT_DIR,
+    "\nCurrent working directory: ", getwd()
+  )
+}
+DATA_DIR <- file.path(PROJECT_DIR, "data", "raw")  # README's raw-data location
+cat("Project root:", PROJECT_DIR, "\n")
 cat("Working directory:", getwd(), "\n")
 
 CFG <- list(
@@ -58,14 +70,17 @@ CFG <- list(
 `%||%` <- function(a, b) if (is.null(a)) b else a
 P <- function(...) gsub("\\\\", "/", normalizePath(file.path(...), mustWork = FALSE))
 
-for (d in c("data/raw", "data/interim", "data/clean", "logs", "docs"))
+# Stage 1 outputs use data/processed/ to match the README and 03_eda.R.
+# 02_features.R also checks data/processed/ as an accepted input location.
+# Changing this blindly could break the feature-engineering hand-off.
+for (d in c("data/raw", "data/interim", "data/processed", "logs", "docs"))
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
 PATH <- list(
   interim = P("data/interim/stage_ids.parquet"),
   flags   = P("data/interim/row_flags.parquet"),
-  clean   = P("data/clean/spotify_clean.parquet"),
-  sqlite  = P("data/clean/spotify_structured.sqlite"),
+  clean   = P("data/processed/spotify_clean.parquet"),
+  sqlite  = P("data/processed/spotify_structured.sqlite"),
   log     = P("logs/ingestion_log.txt"),
   steps   = P("logs/step_row_counts.csv")
 )
@@ -117,7 +132,7 @@ fresh_path <- function(path) {
 # 1. DOWNLOAD (scripted)  - needs the Kaggle CLI + ~/.kaggle/kaggle.json
 # ---------------------------------------------------------------------
 find_raw <- function() {
-  dirs <- c(DATA_DIR, "data/raw")
+  dirs <- c(DATA_DIR, file.path(PROJECT_DIR, "dataset"))
   dirs <- dirs[dir.exists(dirs)]
   f <- unlist(lapply(dirs, list.files, recursive = TRUE, full.names = TRUE))
   f <- f[!file.info(f)$isdir]
@@ -850,8 +865,20 @@ build_dictionary <- function(chk) {
   cat("Wrote docs/data_dictionary.csv and docs/data_dictionary.md (", nrow(dict), " columns)\n", sep = "")
   invisible(dict)
 }
-build_dictionary(chk)
-log_msg("Data dictionary written to docs/")
+dict_result <- build_dictionary(chk)
+# Guard the generated dictionary against the two documented stale-file issues:
+# genre_group must describe the configured top 12, and outlier flags use out_*.
+if (!any(grepl(sprintf("Top %d primary genres", CFG$top_n_genres),
+               dict_result$description, fixed = TRUE))) {
+  stop("Generated data dictionary does not document the configured top-N genre grouping.")
+}
+if (any(grepl("^outlier_", dict_result$column)) ||
+    !setequal(grep("^out_", dict_result$column, value = TRUE),
+              grep("^out_", colnames(chk), value = TRUE))) {
+  stop("Generated data dictionary has inconsistent IQR outlier column names.")
+}
+log_msg("Data dictionary written to docs/ (top ", CFG$top_n_genres,
+        " genres; IQR flags use out_* names)")
 spark_disconnect(sc)
 
 # ---------------------------------------------------------------------
