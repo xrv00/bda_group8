@@ -3,7 +3,7 @@ KD44103 Big Data Analytics | Group 8 | Semester 1, 2026/2027
 Universiti Malaysia Sabah
 
 ## Overview
-This project predicts the emotion of a song using audio features, lyrics, and both combined, and compares the three approaches.
+This project predicts the emotion of a song using audio features, lyrics, and both combined, with additional mean similarity feature and compares the four feature set.
 
 - Dataset: Kaggle "500K+ Spotify Songs with Lyrics, Emotions & More"
 - Target: emotion (6 classes)
@@ -63,7 +63,7 @@ A free Kaggle account and API token (`kaggle.json`) are needed for the scripted 
 link to the data files: 
 <(https://drive.google.com/drive/folders/1URD0xl4ZbSFGnHpN5ruMKUgx-iZquKyl?usp=drive_link)>
 - `stage1_cleaned/` (parquet and SQLite) goes into `data/processed/`
-- `stage2_features/` (6 train/test parquet files) goes into `data/processed/`
+- `stage2_features/` (8 train/test parquet files) goes into `data/processed/`
 If you run the scripts from the start, you do not need the Drive files, because they are regenerated.
 
 ## Outputs
@@ -71,7 +71,7 @@ If you run the scripts from the start, you do not need the Drive files, because 
 |---|---|---|
 | spotify_clean.parquet, spotify_structured.sqlite | data/processed/ (Drive) | Data Engineer |
 | Ingestion log, data dictionary | report/ | Data Engineer |
-| audio, lyrics, combined train/test parquet files (6) | data/processed/ (Drive) | Feature Engineer |
+| audio, lyrics, combined train/test parquet files (8) | data/processed/ (Drive) | Feature Engineer |
 | predictions_naive_bayes.csv | outputs/ | Feature Engineer |
 | predictions_logistic_regression.csv | outputs/ | Data Scientist |
 | predictions_random_forest.csv | outputs/ | Integration Lead |
